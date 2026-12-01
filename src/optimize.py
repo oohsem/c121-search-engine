@@ -20,6 +20,7 @@ BUCKET_BUFFER_BYTES = 16 * 1024
 
 
 def flush_bucket(path, buffer):
+    """Writes buffered lexicon data to its bucket file."""
     if buffer:
         with path.open("ab") as bucket:
             bucket.write(buffer)
@@ -27,6 +28,7 @@ def flush_bucket(path, buffer):
 
 
 def optimize(index_dir):
+    """Converts the final index into the compact search format."""
     index_dir = Path(index_dir)
     source = index_dir / 'index.jsonl'
     docs = index_dir / 'documents.jsonl'
@@ -119,6 +121,7 @@ def optimize(index_dir):
 
 
 def verify(index_dir):
+    """Checks the compact files match the final index."""
     source = index_dir / "index.jsonl"
     compact = index_dir / "optimized"
     manifest = json.loads((compact / "manifest.json").read_text(encoding="utf-8"))
