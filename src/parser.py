@@ -5,6 +5,7 @@ from bs4 import BeautifulSoup, MarkupResemblesLocatorWarning, XMLParsedAsHTMLWar
 from bs4.element import CData, Comment, Declaration, Doctype, NavigableString, ProcessingInstruction, Tag
 
 
+# Tags whose text counts extra in ranking.
 IMPORTANT_TAGS = {"title", "h1", "h2", "h3", "b", "strong"}
 
 IGNORED_TAGS = {"script", "style", "noscript", "template"}
@@ -17,6 +18,7 @@ VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
 
 
 def anchor_label(tag):
+    """Gets the visible text of a link."""
     parts = []
     for node in tag.descendants:
         if isinstance(node, Tag) and node.name == "a":
@@ -33,6 +35,7 @@ class LargePageText(HTMLParser):
     """Collect searchable text without holding a tree for a large page."""
 
     def __init__(self, on_link=None, on_anchor=None):
+        """Sets up the parser's state."""
         super().__init__(convert_charrefs=True)
         self.on_link = on_link
         self.on_anchor = on_anchor
@@ -44,6 +47,7 @@ class LargePageText(HTMLParser):
         self.important = []
 
     def handle_starttag(self, tag, attrs):
+        """Tracks opening tags and records links."""
         if (self.on_link is not None or self.on_anchor is not None) and not self.ignored_depth and tag in LINK_TAGS:
             href = next((value for name, value in attrs if name == "href"), None)
             if href is not None and self.on_link is not None:
@@ -58,6 +62,7 @@ class LargePageText(HTMLParser):
             self.important_depth += tag in IMPORTANT_TAGS
 
     def handle_endtag(self, tag):
+        """Tracks closing tags and finishes any open link."""
         for position in range(len(self.tags) - 1, -1, -1):
             if self.tags[position] == tag:
                 if self.anchor is not None and position <= self.anchor[0]:
@@ -69,6 +74,7 @@ class LargePageText(HTMLParser):
                 break
 
     def handle_data(self, data):
+        """Collects text, and important text when inside an important tag."""
         if not self.ignored_depth:
             text = data.strip()
             if text:
@@ -79,6 +85,7 @@ class LargePageText(HTMLParser):
                     self.anchor[2].append(text)
 
     def finish_anchor(self):
+        """Saves a finished link's URL and text."""
         if self.anchor is not None:
             _, href, parts = self.anchor
             self.on_anchor(href, " ".join(parts))
@@ -89,6 +96,7 @@ def parse_html(content, *, on_link=None, on_anchor=None):
     # Plain text needs no HTML tree. Preserve its normal surrounding trim.
     if "<" not in content and "&" not in content:
         return content.strip(), ""
+    # Streams very large pages instead of building a full tree.
     if len(content) >= LARGE_HTML_CHARS:
         parser = LargePageText(on_link, on_anchor)
         parser.feed(content)
