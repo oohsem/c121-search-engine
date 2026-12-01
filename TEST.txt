@@ -1,0 +1,33 @@
+
+10 poor queries that we changed and improved our code on:
+ACM: For ACM, pages that had ACM repeating a lot of times created too many raw term counts, which could beat a page that is actually more about the ACM. By using log-scaled TF-IDF, we were able to make repeats count for less.
+
+Information retrieval: Very long pages pile up occurrences of common terms and win on size, which should not happen. By normalizing document length, we were able to prevent the sheer size of a document from deciding what should win.
+
+Cristina lopes: We found that pages that merely mention her name competed with her official profile page. This put emphasis on important text boost, where documents that had her name in a title or heading should lift the profile.
+
+Machine learning: Documents that only had images or directory listings with a couple of matching words outranked real resources. We relied on short-page dampening that decreased the strength of documents that barely had any real content. 
+
+Master of software engineering: The word “of” matches nearly every page and adds noise. By using selective stopword filtering, we make sure that we let real terms drive the ranking and drop the stopword in this case..
+
+Uci computer science graduate admissions: The problem was that generic admissions pages matching one or two words outranked pages that matched all of them. We made sure that matching all terms was more important.
+
+Ics 45c programming in c++: The problem was that words far apart outranked pages where they appeared together. By using a position index, we were able to fix the issue and make sure documents that had words closer together ranked higher.
+
+Ics 33 intermediate programming: The same course page appeared several times in the top 5 under different URLs. We made sure to prevent duplicates from appearing by using same/near duplicate logic to remove duplicates.
+
+Ics: A short, broad query matches enormous numbers of pages with similar scores, so ties go to arbitrary pages. We made it so that pages that had higher link authority should be favored.
+
+The of and: Queries with a lot of stopword-heavy queries belong to very long lists and take much longer to complete. By making it more efficient, we were able to get the query to read the shortest list first, which affected Boolean search. 
+
+10 good queries:
+Informatics
+Operating systems
+Student council
+Artificial intelligence
+Human computer interaction
+Python code
+Linear algebra
+ICS 31
+Donald Bren
+Ics honors
