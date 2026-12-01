@@ -25,6 +25,7 @@ LANE_MASK = (1 << LANE_BITS) - 1
 
 
 def hash64(text):
+    """Hashes text into a 64-bit number."""
     return int.from_bytes(blake2b(text.encode("utf-8"), digest_size=8).digest(), "little")
 
 
@@ -37,6 +38,7 @@ def word_votes(token):
 
 
 def simhash(frequencies, length):
+    """Makes a 64-bit fingerprint of a page's terms."""
     votes = sum(word_votes(token) * count for token, count in frequencies.items())
     fingerprint = 0
     for bit in range(HASH_BITS):
@@ -75,6 +77,7 @@ def shingle_sketch(text):
 
 
 def sketch_similarity(left, right):
+    """Estimates how similar two pages are."""
     union = nsmallest(SKETCH_SIZE, left | right)
     return sum(value in left and value in right for value in union) / len(union) if union else 0.0
 
@@ -83,6 +86,7 @@ class DuplicateDetector:
     """Track canonical fingerprints while leaving postings and links intact."""
 
     def __init__(self, representative_texts):
+        """Sets up the duplicate detector and its page-text storage file."""
         self._exact = {}
         self._representatives = {}
         self._bands = defaultdict(list)
@@ -93,12 +97,14 @@ class DuplicateDetector:
 
         @lru_cache(maxsize=512)
         def representative_sketch(offset, size):
+            """Reloads a stored page's text and builds its sketch."""
             self._texts.seek(offset)
             return shingle_sketch(self._texts.read(size).decode("utf-8"))
 
         self._representative_sketch = representative_sketch
 
     def add(self, text):
+        """Puts each page in a duplicate group (exact copy, near copy, or its own)."""
         document = len(self.groups)
         digest = sha256(normalize("NFC", " ".join(text.split())).encode("utf-8")).digest()
         canonical = self._exact.get(digest)
@@ -112,6 +118,7 @@ class DuplicateDetector:
         self.groups.append(canonical)
 
     def _find_near(self, text, document):
+        """Looks for an earlier page that is nearly identical."""
         frequencies = Counter(iter_tokens(text))
         length = sum(frequencies.values())
         if length < MIN_WORDS or len(frequencies) < MIN_DISTINCT_WORDS:
@@ -145,6 +152,7 @@ class DuplicateDetector:
         return document
 
     def write(self, path):
+        """Saves the duplicate groups to disk."""
         groups = self.groups[:]
         if byteorder != "little":
             groups.byteswap()
@@ -153,6 +161,7 @@ class DuplicateDetector:
 
 
 def read_groups(path, count):
+    """Loads and checks the saved duplicate groups."""
     if not path.exists():
         return None
     groups = array("I")

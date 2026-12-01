@@ -18,10 +18,12 @@ from term_weights import document_weight, tf_idf
 from tokenizer import process_text
 
 
+# The 300 ms query time limit.
 QUERY_LIMIT_MS = 300.0
 
 
 def search(query, top_k=5, *, index=None):
+    """Runs a query and returns the top ranked URLs."""
     if not query.strip() or top_k <= 0:
         return []
     if index is None:
@@ -31,6 +33,7 @@ def search(query, top_k=5, *, index=None):
 
 
 def search_terms(terms, top_k, index):
+    """Same as search but for terms that are already stemmed."""
     if not terms or top_k <= 0:
         return []
     ranker = Ranker(index)
@@ -38,10 +41,12 @@ def search_terms(terms, top_k, index):
 
 
 def calculate_tfidf(tf, important_tf, df, total_docs):
+    """Computes a term's tf-idf score for one document."""
     return document_weight(tf, important_tf, DEFAULT_IMPORTANT_BOOST) * tf_idf(1, total_docs, df)
 
 
 def boolean_search(query, top_k=5, *, index=None):
+    """Returns the URLs of documents containing all query terms."""
     terms = list(dict.fromkeys(process_text(query)))
     if not terms:
         return []
@@ -52,6 +57,8 @@ def boolean_search(query, top_k=5, *, index=None):
 
 
 def boolean_search_terms(terms, top_k, index):
+    """Does the AND intersection of the terms' postings.
+    Starts with the shortest list."""
     if not terms or top_k <= 0:
         return []
     if index.compact is not None:
@@ -84,6 +91,7 @@ def boolean_search_terms(terms, top_k, index):
 
 
 def main(argv=None, *, boolean=False):
+    """Runs the interactive search loop and prints each query's time."""
     parser = argparse.ArgumentParser(
         description='Search the indexed Developer corpus. Use double quotes for an exact phrase.',
     )

@@ -13,6 +13,7 @@ EDGE_BLOCK_BYTES = 64 * 1024
 
 
 def solve(degrees, edges, damping, iterations, tol):
+    """Repeats the PageRank update until the scores stop changing."""
     n = len(degrees)
     if not n:
         return array("d")
@@ -41,12 +42,14 @@ def pagerank(n, out_edges, damping=0.85, iterations=50, tol=1e-9):
         raise ValueError("Expected one adjacency row per URL.")
 
     def edges():
+        """Gives the links from the in-memory graph."""
         return ((source, target) for source, targets in enumerate(rows) for target in targets)
 
     return list(solve([len(row) for row in rows], edges, damping, iterations, tol))
 
 
 def iter_edges(graph):
+    """Streams the links from the graph file on disk."""
     graph.seek(0)
     while block := graph.read(EDGE_BLOCK_BYTES):
         yield from EDGE.iter_unpack(block)

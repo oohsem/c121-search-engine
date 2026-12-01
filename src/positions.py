@@ -47,6 +47,7 @@ def position_writer(directory):
         offsets.write(OFFSET.pack(0))
 
         def append(encoded):
+            """Writes one posting's positions to the positions file."""
             data.write(b64decode(encoded, validate=True))
             offsets.write(OFFSET.pack(data.tell()))
 
@@ -54,8 +55,10 @@ def position_writer(directory):
 
 
 class PositionIndex:
+    """Reads the saved word positions, lined up with the compact postings."""
     @classmethod
     def open(cls, directory, postings, posting_count):
+        """Opens the positions files if they exist."""
         offsets_path = directory / POSITION_OFFSETS
         data_path = directory / POSITION_DATA
         if not offsets_path.exists() and not data_path.exists():
@@ -80,6 +83,7 @@ class PositionIndex:
             return index
 
     def close(self):
+        """Closes the positions files."""
         self.files.close()
 
     def rows(self, doc_id, locations, counts, cursors=None):
@@ -114,9 +118,11 @@ class PositionIndex:
         return rows
 
     def values(self, row):
+        """Returns the word positions for one posting."""
         return self._values(*self._range(row))
 
     def _range(self, row):
+        """Finds where a posting's positions sit in the file."""
         start = OFFSET.unpack_from(self.offsets, row * OFFSET.size)[0]
         end = OFFSET.unpack_from(self.offsets, (row + 1) * OFFSET.size)[0]
         if not start < end <= len(self.data):
@@ -133,10 +139,12 @@ class PositionIndex:
         return decode_positions(self.data, start, end)
 
     def matches_phrase(self, phrase, rows):
+        """Checks that a phrase's words appear next to each other in a page."""
         ranges = {term: self._range(rows[term]) for _, term in phrase}
         sizes = {term: end - start for term, (start, end) in ranges.items()}
 
         def values(term):
+            """Returns the word positions for one posting."""
             return self._values(*ranges[term])
 
         if sum(sizes.values()) <= FAST_DECODE_BYTES:
@@ -148,6 +156,7 @@ class PositionIndex:
 
 
 def decode_positions(data, start, end):
+    """Turns the compressed position bytes back into numbers."""
     position = gap = shift = 0
     for offset in range(start, end):
         value = data[offset]
@@ -165,10 +174,12 @@ def decode_positions(data, start, end):
 
 
 def quoted_phrases(query):
+    """Pulls the "quoted phrases" out of a query."""
     return [terms for match in QUOTED.finditer(query) if (terms := process_text(match[1]))]
 
 
 def contains_short_phrase(phrase, positions):
+    """Checks a short phrase using sets of positions."""
     anchor_offset, anchor_term = phrase[0]
     anchor = set(positions(anchor_term))
     cached = {anchor_term: anchor}
@@ -211,6 +222,7 @@ def contains_phrase(phrase, positions):
 
 
 def events(term, positions):
+    """Yields each (position, term) pair in order."""
     for position in positions:
         yield position, term
 

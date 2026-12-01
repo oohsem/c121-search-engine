@@ -16,6 +16,7 @@ POSTINGS_PER_PARTIAL = 100_000
 
 
 def build_index(all_text, important_text, doc_num, index, *, positions=False):
+    """Adds one page's terms and counts into the in-memory index."""
     terms = (position_terms(all_text) if positions else
              ((term, frequency, None) for term, frequency in count_terms(all_text).items()))
     important_frequencies = count_terms(important_text)
@@ -32,6 +33,7 @@ def build_index(all_text, important_text, doc_num, index, *, positions=False):
 def save_partial_index(index, partial_dir, partial_number):
 
     # Create a filename for this partial index.
+    """Writes the in-memory index to disk as a sorted partial index and clears memory."""
     partial_path = partial_dir / f"partial_{partial_number:05d}.jsonl"
 
     # Write every term and its postings to disk.
@@ -56,6 +58,7 @@ MAX_MERGE_INPUTS = 16
 
 
 def merge_runs(partial_files, output_path, lexicon_file=None, append_positions=None):
+    """Does the actual merging and sorting of the partial index batches."""
     with ExitStack() as stack:
         inputs = [stack.enter_context(path.open(encoding="utf-8")) for path in partial_files]
         output = stack.enter_context(output_path.open("wb"))
@@ -65,6 +68,7 @@ def merge_runs(partial_files, output_path, lexicon_file=None, append_positions=N
             lexicon_file.write("{")
 
         def read_next(file_number):
+            """Loads the next entry from a partial index file during the merge."""
             line = inputs[file_number].readline()
             if line:
                 record = json.loads(line)
@@ -102,6 +106,8 @@ def merge_runs(partial_files, output_path, lexicon_file=None, append_positions=N
 
 
 def merge_partial_indexes(partial_files, final_path, lexicon_path, *, append_positions=None):
+    """Merges and sorts the partial indexes into one giant final index.
+    Also writes the lexicon (term -> file offset) so search can jump to a term."""
     partial_files = [Path(path) for path in partial_files]
     final_path = Path(final_path)
 

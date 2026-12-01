@@ -4,6 +4,7 @@ from tempfile import NamedTemporaryFile
 
 
 def resolve_index_dir(root):
+    """Finds the folder of the latest published index."""
     root = Path(root)
     pointer = root / "CURRENT"
     try:
@@ -20,6 +21,7 @@ def resolve_index_dir(root):
 
 
 def publish_generation(root, generation):
+    """Marks a finished index build as the current one, all at once."""
     with NamedTemporaryFile(mode="w", encoding="ascii", dir=root,
                             prefix=".CURRENT-", delete=False) as pointer:
         temporary_path = Path(pointer.name)

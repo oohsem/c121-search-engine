@@ -31,6 +31,7 @@ STOPWORDS = frozenset(process_text(
 
 
 def query_terms(query, filter_stopwords):
+    """Stems the query and drops stopwords when safe."""
     terms = process_text(query)
     if not filter_stopwords or '"' in query:
         return Counter(terms)
@@ -59,6 +60,7 @@ class Ranker:
                  prefer_coverage=True, short_page_floor=DEFAULT_SHORT_PAGE_FLOOR,
                  pagerank_weight=DEFAULT_PAGERANK_WEIGHT,
                  proximity_weight=DEFAULT_PROXIMITY_WEIGHT, collapse_duplicates=True):
+        """Loads document norms and PageRank for scoring."""
         if not isfinite(important_boost) or important_boost < 0:
             raise ValueError("Important-text boost must be finite and nonnegative.")
         if type(short_page_floor) is not int or short_page_floor < 0:
@@ -93,6 +95,7 @@ class Ranker:
             self.norms.append(sqrt(squared_norm))
 
     def _plan_query(self, terms):
+        """Looks up each query term and orders them rarest first."""
         collection_size = len(self.norms)
         plan = []
         for term, frequency in terms.items():
@@ -106,6 +109,7 @@ class Ranker:
         return plan
 
     def _score_query(self, terms, eligible=None):
+        """Adds up each document's score from the query terms' postings."""
         plan = self._plan_query(terms)
         if not plan:
             return {}, {}
@@ -132,9 +136,11 @@ class Ranker:
         return scores, matches or {}
 
     def ranked_terms(self, terms, top_k=5):
+        """Ranks documents for terms that are already stemmed."""
         return self._rank(Counter(terms), top_k)
 
     def _rank(self, terms, top_k, phrases=()):
+        """Scores documents, boosts close-together terms, and returns the top results."""
         if top_k <= 0:
             return []
         if phrases:
@@ -143,6 +149,7 @@ class Ranker:
         limit = top_k
 
         def order(item):
+            """Sorts by terms matched, then score, then document ID."""
             return rank_order(item, matches)
 
         baseline = self._top_unique(scores.items(), order, limit)
@@ -169,11 +176,13 @@ class Ranker:
         return ranked[:top_k]
 
     def _result_keys(self, doc):
+        """Gets a result's URL and duplicate group."""
         url = self.index.document_url(str(doc))
         group = self.duplicate_groups[doc] if self.duplicate_groups is not None else doc
         return url, group
 
     def _top_unique(self, items, order, top_k, seen_urls=None, seen_groups=None):
+        """Picks the top results, skipping repeats and duplicates."""
         if self.duplicate_groups is None:
             return nsmallest(top_k, self._best_by_url(items, order).values(), key=order)
 
@@ -192,6 +201,7 @@ class Ranker:
         return results
 
     def _best_by_url(self, items, order):
+        """Keeps only the best result per URL."""
         best = {}
         for item in items:
             url = self.index.document_url(str(item[0]))
@@ -203,6 +213,7 @@ class Ranker:
         return best
 
     def _rank_phrases(self, terms, phrases, top_k):
+        """Ranks pages that contain all the quoted phrases."""
         limit = top_k
         positions = self.index.positions
         if positions is None:
@@ -235,6 +246,7 @@ class Ranker:
                 return []
 
         def phrase_match(rows):
+            """Checks that every quoted phrase matches in a page."""
             return rows is not None and all(
                 positions.matches_phrase(plan, rows) for plan in phrase_plans
             )
@@ -253,6 +265,7 @@ class Ranker:
         scores, matches = self._score_query(terms, eligible)
 
         def order(item):
+            """Sorts by terms matched, then score, then document ID."""
             return rank_order(item, matches)
 
         if verify_first:
@@ -305,7 +318,9 @@ class Ranker:
         return results[:top_k]
 
     def ranked_documents(self, query, top_k=5):
+        """Parses the query and returns ranked documents."""
         return self._rank(query_terms(query, self.filter_stopwords), top_k, quoted_phrases(query))
 
     def search(self, query, top_k=5):
+        """Returns the top result URLs for a query."""
         return [self.index.document_url(str(doc)) for doc, _ in self.ranked_documents(query, top_k)]

@@ -10,6 +10,7 @@ stem_word = lru_cache(maxsize=32768)(stemmer.stem)
 
 
 def iter_tokens(text):
+    """Yields each lowercase alphanumeric token."""
     current_token = ""
     for character in text:
         if character.isalnum():
@@ -22,14 +23,17 @@ def iter_tokens(text):
 
 
 def tokenize(text):
+    """Returns the tokens as a list."""
     return list(iter_tokens(text))
 
 
 def count_terms(text):
+    """Counts how often each stemmed token appears."""
     return Counter(stem_word(token) for token in iter_tokens(text))
 
 
 def stem_tokens(tokens):
+    """Applies Porter stemming to each token."""
     stemmed_tokens = []
 
     # Stem each token using the Porter stemmer.

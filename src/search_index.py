@@ -33,13 +33,16 @@ class IndexArtifactError(RuntimeError):
 
 
 class IndexReader:
+    """Opens a finished index and reads postings straight from disk."""
     def __init__(self, root=DEFAULT_INDEX_DIR, *, include_sources=False):
+        """Sets the index folder and whether to load source paths."""
         self.root = Path(root)
         self.include_sources = include_sources
         self.file = None
         self._file_lock = Lock()
 
     def __enter__(self):
+        """Opens the index files and loads document info."""
         if self.file is not None:
             raise RuntimeError("The index is already open.")
         try:
@@ -79,6 +82,7 @@ class IndexReader:
                     raise ValueError("compact postings file size does not match its manifest")
                 lexicon = None
             else:
+                # Falls back to the plain final index if there are no compact files.
                 compact = None
                 compact_version = 0
                 postings_size = 0
@@ -116,11 +120,13 @@ class IndexReader:
         return self
 
     def __exit__(self, exc_type, exc_value, traceback):
+        """Closes the files and clears the cache."""
         self._resources.close()
         self.file = None
         self._bucket.cache_clear()
 
     def get_postings(self, term):
+        """Returns a term's postings from disk."""
         if self.file is None:
             raise RuntimeError("Open the index before reading postings.")
         if self.compact is not None:
@@ -142,11 +148,13 @@ class IndexReader:
             raise IndexArtifactError(f"Cannot read postings for {term!r} in {self.directory}: {error}") from error
 
     def _read_bucket(self, number):
+        """Loads one lexicon bucket into memory."""
         entries = {}
         path = self.compact / f"lex_{number:02x}.jsonl"
         with path.open(encoding="utf-8") as bucket:
             for line in bucket:
                 term, offset, df = json.loads(line)
+                # Rejects bad offsets.
                 if (not isinstance(term, str) or type(offset) is not int or type(df) is not int
                         or offset < 0 or offset % POSTING.size or not 0 < df <= len(self.doc_urls)
                         or offset + df * POSTING.size > self.postings_size):
@@ -155,6 +163,7 @@ class IndexReader:
         return entries
 
     def posting_range(self, term):
+        """Finds where a term's postings start and how many there are."""
         if self.file is None:
             raise RuntimeError("Open the index before reading postings.")
         if self.compact is None:
@@ -165,6 +174,7 @@ class IndexReader:
             raise IndexArtifactError(f"Cannot look up {term!r} in {self.directory}: {error}") from error
 
     def iter_postings(self, term, location=None):
+        """Goes through a term's postings one at a time."""
         if self.file is None:
             raise RuntimeError("Open the index before reading postings.")
         if self.compact is None:
@@ -176,9 +186,11 @@ class IndexReader:
         return self._compact_postings(term, *location)
 
     def _compact_postings(self, term, offset, df):
+        """Reads postings from disk in chunks."""
         try:
             for start in range(0, df, POSTINGS_PER_READ):
                 size = min(POSTINGS_PER_READ, df - start) * POSTING.size
+                # Reads are locked since the file is shared.
                 with self._file_lock:
                     self.file.seek(offset + start * POSTING.size)
                     data = self.file.read(size)
@@ -189,6 +201,7 @@ class IndexReader:
             raise IndexArtifactError(f"Cannot read postings for {term!r} in {self.directory}: {error}") from error
 
     def norm_components(self):
+        """Returns the per-document values used to normalize scores."""
         if self.file is None:
             raise RuntimeError("Open the index before loading document norms.")
         if self.compact_version != VERSION:
@@ -202,6 +215,7 @@ class IndexReader:
             raise IndexArtifactError(f"Cannot read document norms in {self.directory}: {error}") from error
 
     def document_lengths(self):
+        """Returns each document's length."""
         if self.file is None or self.compact is None:
             raise IndexArtifactError("Open a compact index before loading document lengths.")
         try:
@@ -213,6 +227,7 @@ class IndexReader:
             raise IndexArtifactError(f"Cannot read document lengths in {self.directory}: {error}") from error
 
     def pagerank_scores(self):
+        """Returns the PageRank scores."""
         if self.file is None or self.compact is None:
             return None
         path = self.compact / "pagerank.bin"
@@ -233,6 +248,7 @@ class IndexReader:
             raise IndexArtifactError(f"Cannot read PageRank in {self.directory}: {error}") from error
 
     def document_url(self, doc_id):
+        """Looks up a document's URL from its ID."""
         try:
             return self.doc_urls[doc_id]
         except KeyError as error:
@@ -244,6 +260,7 @@ class CompactIndexReader(IndexReader):
     """Compatibility entry point for callers requiring compact postings."""
 
     def __enter__(self):
+        """Opens the index files and loads document info."""
         super().__enter__()
         try:
             self.lengths = tuple(self.document_lengths())

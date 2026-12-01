@@ -15,7 +15,9 @@ PAGE = """
 
 @app.route("/")
 def home():
+    """Shows the search box and the top 10 results for the query."""
     query = request.args.get("q", "").strip()
+    # ranker is the search engine object created once at startup.
     urls = ranker.search(query, 10) if query else []
     return render_template_string(PAGE, query=query, urls=urls)
 
