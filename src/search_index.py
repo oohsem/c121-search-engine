@@ -1,6 +1,5 @@
 """Read postings and document metadata from one index generation."""
 import json
-import sqlite3
 from array import array
 from contextlib import ExitStack
 from functools import lru_cache
@@ -9,7 +8,6 @@ from pathlib import Path
 from sys import byteorder
 from threading import Lock
 
-from anchors import ANCHOR_INDEX, open_anchors
 from compact_format import (
     DOCUMENT_LENGTH,
     NORM_COMPONENTS,
@@ -22,7 +20,6 @@ from compact_format import (
 )
 
 from duplicates import DUPLICATE_GROUPS, read_groups
-from hits import HITS_GRAPH, LinkGraph
 from index_storage import resolve_index_dir
 from positions import PositionIndex
 
@@ -41,7 +38,6 @@ class IndexReader:
         self.include_sources = include_sources
         self.file = None
         self._file_lock = Lock()
-        self._hits_lock = Lock()
 
     def __enter__(self):
         if self.file is not None:
@@ -98,14 +94,8 @@ class IndexReader:
                 positions = PositionIndex.open(directory, file, postings_count) if compact is not None else None
                 if positions is not None:
                     handles.callback(positions.close)
-                anchors = open_anchors(directory / ANCHOR_INDEX)
-                if anchors is not None:
-                    handles.callback(anchors.close)
-                link_graph = LinkGraph.open(compact / HITS_GRAPH) if compact is not None else None
-                if link_graph is not None:
-                    handles.callback(link_graph.close)
                 resources = handles.pop_all()
-        except (OSError, ValueError, TypeError, KeyError, sqlite3.Error) as error:
+        except (OSError, ValueError, TypeError, KeyError) as error:
             raise IndexArtifactError(
                 f"Cannot open index at {self.root}: {error}. Run python src/main.py to build it."
             ) from error
@@ -121,8 +111,6 @@ class IndexReader:
         self.doc_sources = doc_sources
         self.file = file
         self.positions = positions
-        self.anchors = anchors
-        self.link_graph = link_graph
         self._resources = resources
         self.duplicate_groups = duplicate_groups
         return self
@@ -131,32 +119,6 @@ class IndexReader:
         self._resources.close()
         self.file = None
         self._bucket.cache_clear()
-
-    def anchor_postings(self, term):
-        if self.file is None:
-            raise RuntimeError("Open the index before reading anchor postings.")
-        if self.anchors is None:
-            return
-        try:
-            for doc, sources in self.anchors.execute(
-                "SELECT doc, sources FROM postings WHERE term = ?", (term,),
-            ):
-                if type(doc) is not int or type(sources) is not int or doc < 0 or sources < 1:
-                    raise ValueError("invalid incoming anchor posting")
-                yield doc, sources
-        except (sqlite3.Error, ValueError) as error:
-            raise IndexArtifactError(f"Cannot read anchor postings for {term!r}: {error}") from error
-
-    def hits_scores(self, documents):
-        if self.file is None:
-            raise RuntimeError("Open the index before reading its link graph.")
-        if self.link_graph is None:
-            return {}
-        try:
-            with self._hits_lock:
-                return self.link_graph.scores(documents)
-        except (sqlite3.Error, ValueError, TypeError) as error:
-            raise IndexArtifactError(f"Cannot read the HITS link graph: {error}") from error
 
     def get_postings(self, term):
         if self.file is None:

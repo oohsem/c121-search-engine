@@ -63,21 +63,13 @@ for positive counts. Query weights multiply it by log10(N/df), where N is
 the number of indexed documents and df is the number containing the term.
 The document vector uses log TF and a 0.35 log-weight bonus for title,
 heading, and bold text. Cosine divides by both vector lengths. A soft penalty
-applies to pages under 85 tokens. Destination-text results come first, with
-greater query term coverage ranked higher. The combined score breaks ties,
-followed by numeric document ID.
+applies to pages under 85 tokens. Results with greater query term coverage
+are ranked higher. The combined score breaks ties, followed by numeric document ID.
 
 Additional ranking signals
 
 PageRank is computed offline from the indexed link graph and added to ranked
 search. Use --pagerank-weight 0 to disable it.
-
-HITS uses incoming and outgoing links around the top 40 query matches. The
-neighborhood adds up to 20 neighbors per direction for each match and stops
-at 300 pages. Hub and authority scores start at one, alternate updates,
-and are normalized to sum to one for up to ten rounds. The ranker adds a
-small boost to eligible results, with more weight on authority. Use
---hits-weight 0 to disable it.
 
 Word positions support exact phrases and reward shorter matching windows in
 unquoted queries. Use --proximity-weight 0 to disable the window boost.
@@ -85,12 +77,6 @@ unquoted queries. Use --proximity-weight 0 to disable the window boost.
 Exact and near-duplicate content is grouped during indexing. Search shows
 one result per content group and per URL. Use --show-duplicates to show
 matching copies at separate URLs.
-
-Incoming anchor words are indexed for their destinations. A word contributes
-one vote per linking page and destination. Generic labels such as "click
-here" are ignored. Anchor-only hits follow destination-text matches. Use
---anchor-weight 0 to disable this signal. Rebuild the index to generate the
-offline data for these features.
 
 Submission and demo
 
