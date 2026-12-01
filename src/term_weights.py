@@ -10,8 +10,10 @@ def log_tf(frequency):
 
 
 def tf_idf(frequency, documents, document_frequency):
+    """Computes a term's tf-idf weight."""
     if not 0 < document_frequency <= documents:
         return 0.0
+    # idf is 0 when every document has the term.
     return log_tf(frequency) * log10(documents / document_frequency)
 
 
@@ -26,5 +28,6 @@ def document_weights(frequency, important_frequency):
 
 
 def document_weight(frequency, important_frequency, important_boost):
+    """Computes a term's weight in a document, with a boost for important text."""
     base, emphasis = document_weights(frequency, important_frequency)
     return base + important_boost * emphasis
