@@ -14,7 +14,8 @@ from tokenizer import count_terms
 DOCS_PER_PARTIAL = 5000
 POSTINGS_PER_PARTIAL = 100_000
 
-
+# builds the inverted index
+# doesnt have stopword removal
 def build_index(all_text, important_text, doc_num, index, *, positions=False):
     terms = (position_terms(all_text) if positions else
              ((term, frequency, None) for term, frequency in count_terms(all_text).items()))
@@ -28,7 +29,7 @@ def build_index(all_text, important_text, doc_num, index, *, positions=False):
         term_count += 1
     return term_count
 
-
+# flushes partial_index to disk
 def save_partial_index(index, partial_dir, partial_number):
 
     # Create a filename for this partial index.
@@ -54,7 +55,8 @@ def save_partial_index(index, partial_dir, partial_number):
 
 MAX_MERGE_INPUTS = 16
 
-
+# does the actual sorting + combining
+# used inside merge_partial_indexes
 def merge_runs(partial_files, output_path, lexicon_file=None, append_positions=None):
     with ExitStack() as stack:
         inputs = [stack.enter_context(path.open(encoding="utf-8")) for path in partial_files]
@@ -100,7 +102,7 @@ def merge_runs(partial_files, output_path, lexicon_file=None, append_positions=N
             lexicon_file.write("}")
         return term_count
 
-
+# merges all partial indexes into one sorted giant final_index to use
 def merge_partial_indexes(partial_files, final_path, lexicon_path, *, append_positions=None):
     partial_files = [Path(path) for path in partial_files]
     final_path = Path(final_path)
